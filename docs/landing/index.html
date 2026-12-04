@@ -1,853 +1,1472 @@
 <!DOCTYPE html>
-<html class="dark" lang="ja">
+<html lang="ja">
 <head>
-  <meta charset="utf-8"/>
-  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-  <title>rec-frame-app — あなたの生成画像に、もっと“実在感”を。</title>
-  <meta name="description" content="あなたの生成画像に、もっと実在感を。画像生成や写真にファインダー枠・REC・日時を重ねるWindows専用デスクトップアプリ。"/>
-  
-  <!-- Fonts & Icons -->
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin=""/>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&amp;family=Space+Grotesk:wght@400;500;600;700&amp;family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&amp;display=swap" rel="stylesheet"/>
-  
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>rec-frame-app | あなたの生成画像に、もっと実在感を。</title>
+  <meta name="description" content="生成画像や写真にカメラのファインダー枠、赤丸REC、撮影日時を非破壊で重ねるWindows専用デスクトップアプリ。" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+
   <style>
-    @layer base {
-      html, body { margin: 0; padding: 0; scroll-behavior: smooth; }
-      body { overscroll-behavior: none; }
+    :root {
+      --bg: #0b0c0e;
+      --surface: #131519;
+      --surface-elevated: #1b1e24;
+      --ink: #f2f3f5;
+      --ink-muted: #a1a7b3;
+      --border: rgba(242, 243, 245, 0.12);
+      --border-strong: rgba(242, 243, 245, 0.24);
+      --accent: #e53935;
+      --accent-hover: #f24b47;
+      --accent-soft: rgba(229, 57, 53, 0.14);
+
+      --font-display: "Space Grotesk", "Noto Sans JP", sans-serif;
+      --font-body: "Noto Sans JP", "Space Grotesk", sans-serif;
+
+      /* Strict 3-size body scale (hero H1 & navbar wordmark exempt) */
+      --text-heading: clamp(1.625rem, 2.8vw, 2.375rem);
+      --text-body: 1rem;
+      --text-sm: 0.875rem;
+
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --container: 1120px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-body);
+      font-size: var(--text-body);
+      line-height: 1.75;
+      color: var(--ink);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      overflow-x: hidden;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .container {
+      width: min(var(--container), calc(100% - 2.5rem));
+      margin-inline: auto;
+    }
+
+    /* Header: borderless at y=0, clean surface separation on scroll */
+    .site-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      height: 68px;
+      display: flex;
+      align-items: center;
+      background: transparent;
+      border-bottom: 1px solid transparent;
+      transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), backdrop-filter 200ms var(--ease-out);
+    }
+
+    .site-header.is-scrolled {
+      background: rgba(11, 12, 14, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom-color: var(--border);
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5rem;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.625rem;
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .rec-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px rgba(229, 57, 53, 0.75);
+      flex-shrink: 0;
+    }
+
+    .site-nav {
+      display: flex;
+      align-items: center;
+      gap: 1.75rem;
+    }
+
+    .site-nav a {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      transition: color 160ms var(--ease-out);
+      white-space: nowrap;
+    }
+
+    .site-nav a:hover,
+    .site-nav a:focus-visible {
+      color: var(--ink);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+    }
+
+    .nav-link-quiet {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      transition: color 160ms var(--ease-out);
+      white-space: nowrap;
+    }
+
+    .nav-link-quiet:hover,
+    .nav-link-quiet:focus-visible {
+      color: var(--ink);
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1.375rem;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: var(--text-body);
+      font-weight: 700;
+      line-height: 1.2;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background-color 160ms var(--ease-out), transform 160ms var(--ease-out);
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+
+    .btn-header {
+      padding: 0.5rem 1rem;
+      font-size: var(--text-sm);
+    }
+
+    /* Hero: full-bleed dark optical gradient from y=0 + centered monumental headline + wide interactive viewfinder */
+    .hero {
+      position: relative;
+      padding-top: calc(68px + 3rem);
+      padding-bottom: 5rem;
+      background:
+        radial-gradient(60% 45% at 50% 0%, rgba(229, 57, 53, 0.14) 0%, rgba(11, 12, 14, 0) 70%),
+        radial-gradient(80% 55% at 50% 35%, rgba(255, 255, 255, 0.04) 0%, rgba(11, 12, 14, 0) 65%),
+        var(--bg);
+    }
+
+    .hero-head {
+      max-width: 920px;
+      margin-inline: auto;
+      text-align: center;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(2.35rem, 5.6vw, 4.5rem);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: -0.035em;
+      color: var(--ink);
+    }
+
+    .hero-copy {
+      margin: 1.25rem auto 0;
+      max-width: 56ch;
+      font-size: var(--text-body);
+      color: var(--ink-muted);
+    }
+
+    .hero-cta {
+      margin-top: 1.75rem;
+      display: flex;
+      justify-content: center;
+    }
+
+    /* Interactive Viewfinder Stage */
+    .workbench {
+      margin-top: 3rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .workbench-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.875rem 1.5rem;
+      padding: 0.875rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-elevated);
+    }
+
+    .workbench-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.875rem 1.25rem;
+    }
+
+    .control-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.625rem;
+    }
+
+    .control-label {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+
+    .segmented {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+
+    .segmented button {
+      border: 0;
+      background: transparent;
+      color: var(--ink-muted);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      padding: 0.35rem 0.75rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+      white-space: nowrap;
+    }
+
+    .segmented button:hover {
+      color: var(--ink);
+    }
+
+    .segmented button[aria-selected="true"] {
+      background: var(--surface-elevated);
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .segmented button:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    .workbench-time {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+
+    .compare-stage {
+      position: relative;
+      width: 100%;
+      height: clamp(340px, 54vh, 560px);
+      background: #07080a;
+      overflow: hidden;
+      user-select: none;
+      touch-action: pan-y;
+      cursor: ew-resize;
+    }
+
+    .compare-layer {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+    }
+
+    .compare-layer img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+    }
+
+    .compare-before {
+      clip-path: inset(0 calc(100% - var(--split, 50%)) 0 0);
+    }
+
+    .compare-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: var(--split, 50%);
+      width: 2px;
+      background: rgba(242, 243, 245, 0.85);
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+
+    .compare-handle {
+      position: absolute;
+      top: 50%;
+      left: var(--split, 50%);
+      transform: translate(-50%, -50%);
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--bg);
+      border: 2px solid var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink);
+      pointer-events: none;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+    }
+
+    .compare-range {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: ew-resize;
+      z-index: 4;
+    }
+
+    .compare-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem 1.5rem;
+      padding: 0.875rem 1.25rem;
+      border-top: 1px solid var(--border);
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    .compare-footer strong {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    /* Sections */
+    .section {
+      padding-block: 5.5rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .section-tinted {
+      background: var(--surface);
+    }
+
+    .section-heading {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: var(--text-heading);
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+    }
+
+    .section-intro {
+      margin: 1rem 0 0;
+      max-width: 62ch;
+      font-size: var(--text-body);
+      color: var(--ink-muted);
+    }
+
+    /* Origin Story: Asymmetric editorial split */
+    .story-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      gap: 3.5rem;
+      align-items: start;
+    }
+
+    .story-prose {
+      max-width: 60ch;
+    }
+
+    .story-prose p {
+      margin: 1.25rem 0 0;
+      color: var(--ink-muted);
+    }
+
+    .story-prose p.emphasis {
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    .story-quote {
+      margin: 1.5rem 0;
+      padding: 0.25rem 0 0.25rem 1.25rem;
+      border-left: 2px solid var(--accent);
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    .story-visuals {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+
+    .figure-frame {
+      margin: 0;
+    }
+
+    .figure-frame img {
+      width: 100%;
+      height: auto;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #07080a;
+    }
+
+    .figure-frame figcaption {
+      margin-top: 0.75rem;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    .figure-frame figcaption strong {
+      display: block;
+      color: var(--ink);
+      font-weight: 700;
+      margin-bottom: 0.2rem;
+    }
+
+    /* Craftsmanship: Layer equation + 2-column philosophy */
+    .layer-equation {
+      margin-top: 2.75rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+      gap: 1rem;
+      align-items: center;
+    }
+
+    .layer-op {
+      font-family: var(--font-display);
+      font-size: var(--text-heading);
+      font-weight: 700;
+      color: var(--ink-muted);
+      text-align: center;
+      padding-bottom: 2.25rem;
+    }
+
+    .layer-checker {
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background-color: #0b0c0e;
+      background-image:
+        linear-gradient(45deg, #171a20 25%, transparent 25%),
+        linear-gradient(-45deg, #171a20 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #171a20 75%),
+        linear-gradient(-45deg, transparent 75%, #171a20 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      overflow: hidden;
+    }
+
+    .layer-checker img {
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+    }
+
+    .principles {
+      margin-top: 3.5rem;
+      padding-top: 2.75rem;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 2.5rem 3.5rem;
+    }
+
+    .principle h3 {
+      margin: 0;
+      font-size: var(--text-body);
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .principle p {
+      margin: 0.625rem 0 0;
+      color: var(--ink-muted);
+      max-width: 56ch;
+    }
+
+    /* Effects Interactive Loupe + Desktop UI Switcher */
+    .section-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1.5rem;
+    }
+
+    .effects-stage {
+      margin-top: 2.5rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 2.25rem;
+      align-items: stretch;
+    }
+
+    .effects-photo {
+      margin: 0;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #07080a;
+    }
+
+    .effects-photo img {
+      width: 100%;
+      height: 100%;
+      max-height: 520px;
+      object-fit: cover;
+      object-position: top center;
+    }
+
+    .effects-detail {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1.5rem;
+    }
+
+    .effects-meta h3 {
+      margin: 0;
+      font-size: var(--text-body);
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .effects-meta .meta-spec {
+      margin: 0.35rem 0 0;
+      font-size: var(--text-sm);
+      color: var(--accent-hover);
+      font-weight: 500;
+    }
+
+    .effects-meta p {
+      margin: 0.875rem 0 0;
+      color: var(--ink-muted);
+      max-width: 52ch;
+    }
+
+    .loupe-frame {
+      margin: 0;
+    }
+
+    .loupe-frame img {
+      width: 100%;
+      height: auto;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: #07080a;
+    }
+
+    .loupe-frame figcaption {
+      margin-top: 0.625rem;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    .ui-showcase {
+      margin-top: 4.5rem;
+      padding-top: 3.5rem;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+      gap: 2.5rem;
+      align-items: center;
+    }
+
+    .ui-showcase-copy h3 {
+      margin: 0;
+      font-size: var(--text-body);
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .ui-showcase-copy p {
+      margin: 0.75rem 0 1.25rem;
+      color: var(--ink-muted);
+      max-width: 48ch;
+    }
+
+    .ui-frame {
+      margin: 0;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #07080a;
+    }
+
+    .ui-frame img {
+      width: 100%;
+      height: auto;
+    }
+
+    /* Use Cases: Festival timeline + 3 editorial columns */
+    .festival-pair {
+      margin-top: 2.5rem;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.5rem;
+    }
+
+    .festival-caption {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-top: 0.75rem;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    .festival-caption strong {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .recipe-line {
+      margin: 1.75rem 0 0;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    .recipe-line strong {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .scenarios {
+      margin-top: 3.5rem;
+      padding-top: 3rem;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 2.5rem;
+    }
+
+    .scenario h3 {
+      margin: 0;
+      font-size: var(--text-body);
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .scenario p {
+      margin: 0.625rem 0 0;
+      color: var(--ink-muted);
+    }
+
+    .scenario .scenario-preset {
+      margin-top: 0.875rem;
+      font-size: var(--text-sm);
+      color: var(--ink);
+    }
+
+    /* Closing Vibe Coding & Download */
+    .closing-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 3.5rem;
+      align-items: end;
+    }
+
+    .closing-prose p {
+      margin: 1.25rem 0 0;
+      color: var(--ink-muted);
+      max-width: 60ch;
+    }
+
+    .closing-prose p.emphasis {
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    .spec-list {
+      margin: 1.75rem 0 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.625rem 1.5rem;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    .spec-list li {
+      padding-top: 0.625rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .spec-list strong {
+      display: block;
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .closing-cta-box {
+      padding: 2rem;
+      border-radius: 12px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+    }
+
+    .closing-cta-box h3 {
+      margin: 0;
+      font-size: var(--text-body);
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .closing-cta-box p {
+      margin: 0.5rem 0 1.5rem;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    .closing-cta-box .btn-primary {
+      width: 100%;
+    }
+
+    .closing-secondary {
+      margin-top: 1rem;
+      display: block;
+      text-align: center;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      transition: color 160ms var(--ease-out);
+    }
+
+    .closing-secondary:hover {
+      color: var(--ink);
+    }
+
+    /* Footer */
+    .site-footer {
+      border-top: 1px solid var(--border);
+      padding-block: 2.25rem;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .footer-brand {
+      font-family: var(--font-display);
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .footer-links {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+    }
+
+    .footer-links a:hover {
+      color: var(--ink);
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .site-nav {
+        display: none;
+      }
+
+      .story-grid,
+      .effects-stage,
+      .ui-showcase,
+      .closing-grid {
+        grid-template-columns: 1fr;
+        gap: 2.25rem;
+      }
+
+      .scenarios {
+        grid-template-columns: 1fr;
+        gap: 2rem;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .container {
+        width: calc(100% - 2rem);
+      }
+
+      .hero {
+        padding-top: calc(68px + 2rem);
+        padding-bottom: 3.5rem;
+      }
+
+      .section {
+        padding-block: 4rem;
+      }
+
+      .nav-link-quiet {
+        display: none;
+      }
+
+      .workbench-bar {
+        padding: 0.75rem 1rem;
+      }
+
+      .compare-stage {
+        height: 320px;
+      }
+
+      .story-visuals,
+      .festival-pair,
+      .principles,
+      .spec-list {
+        grid-template-columns: 1fr;
+      }
+
+      .layer-equation {
+        grid-template-columns: 1fr;
+        gap: 0.75rem;
+      }
+
+      .layer-op {
+        padding-bottom: 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
     }
   </style>
-
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script id="tailwind-config">
-    tailwind.config = {
-      darkMode: "class",
-      theme: {
-        extend: {
-          colors: {
-            "surface-tint": "#84d5cd",
-            "secondary": "#43e188",
-            "surface-container": "#1e2022",
-            "primary-fixed-dim": "#84d5cd",
-            "surface-container-high": "#282a2c",
-            "surface-container-highest": "#333537",
-            "surface-container-lowest": "#0c0e10",
-            "surface-container-low": "#1a1c1e",
-            "surface": "#121416",
-            "background": "#121416",
-            "on-background": "#e2e2e5",
-            "on-surface": "#e2e2e5",
-            "on-surface-variant": "#bec9c7",
-            "outline": "#889391",
-            "outline-variant": "#3e4947",
-            "primary": "#9bece4",
-            "primary-container": "#7fd0c8",
-            "on-primary": "#003734",
-            "on-primary-container": "#005a54",
-            "tertiary": "#ffd4d0",
-            "tertiary-fixed-dim": "#ffb3ad"
-          },
-          fontFamily: {
-            "display-hero": ["Space Grotesk", "sans-serif"],
-            "headline-lg": ["Space Grotesk", "sans-serif"],
-            "headline-md": ["Space Grotesk", "sans-serif"],
-            "body-lg": ["Geist", "Yu Gothic UI", "Meiryo", "sans-serif"],
-            "body-md": ["Geist", "Yu Gothic UI", "Meiryo", "sans-serif"],
-            "label-mono-lg": ["Geist", "monospace"],
-            "label-mono-sm": ["Geist", "monospace"]
-          }
-        }
-      }
-    };
-  </script>
 </head>
-<body class="bg-background font-body-md text-on-surface antialiased selection:bg-primary-container selection:text-on-primary-container">
+<body>
 
-  <!-- HEADER -->
-  <header class="fixed top-0 left-0 right-0 z-50 bg-surface-container-lowest/80 backdrop-blur-xl border-b border-outline-variant/40">
-    <div class="h-16 w-full max-w-7xl mx-auto px-4 sm:px-8 flex items-center justify-between">
-      <div class="flex items-center gap-4">
-        <a href="#" class="flex items-center gap-2">
-          <span class="inline-block w-3 h-3 rounded-full bg-[#ff4545] shadow-[0_0_8px_#ff4545] animate-pulse"></span>
-          <span class="font-headline-md text-xl font-bold tracking-tight text-on-surface">rec-frame-app</span>
-        </a>
-        <div class="hidden sm:flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant/60 font-label-mono-sm text-xs text-secondary">
-          <span class="inline-block w-1.5 h-1.5 rounded-full bg-secondary"></span>
-          <span>WIN // STANDALONE</span>
-        </div>
-      </div>
-      
-      <nav class="hidden md:flex items-center gap-6">
-        <a class="font-label-mono-lg text-sm text-on-surface-variant hover:text-primary transition-colors" href="#story">Story</a>
-        <a class="font-label-mono-lg text-sm text-on-surface-variant hover:text-primary transition-colors" href="#craft">Craft</a>
-        <a class="font-label-mono-lg text-sm text-on-surface-variant hover:text-primary transition-colors" href="#effects">Effects</a>
-        <a class="font-label-mono-lg text-sm text-on-surface-variant hover:text-primary transition-colors" href="#use-cases">Use Cases</a>
-        <a class="font-label-mono-lg text-sm text-on-surface-variant hover:text-primary transition-colors" href="#vibe-coding">Vibe Coding</a>
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a href="#" class="brand">
+        <span class="rec-dot" aria-hidden="true"></span>
+        <span>rec-frame-app</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a href="#story">開発のきっかけ</a>
+        <a href="#craft">設計思想</a>
+        <a href="#effects">質感とUI</a>
+        <a href="#use-cases">活用シーン</a>
+        <a href="#download">仕組みと入手</a>
       </nav>
 
-      <div class="flex items-center gap-3">
-        <a class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface-container-low hover:bg-surface-container border border-outline-variant/50 text-on-surface-variant hover:text-on-surface transition-colors" href="https://github.com/treeturtlefall-arch/rec-frame-app" target="_blank" rel="noreferrer">
-          <span class="font-label-mono-sm text-xs">★ GitHub</span>
-        </a>
-        <a class="flex items-center gap-1 px-4 py-1.5 rounded-lg bg-primary-container text-on-primary font-label-mono-lg text-sm font-semibold hover:bg-primary transition-all shadow-[0_0_12px_rgba(127,208,200,0.3)]" href="https://github.com/treeturtlefall-arch/rec-frame-app/releases" target="_blank" rel="noreferrer">
-          <span>Download</span>
-          <span class="material-symbols-outlined text-[16px]">download</span>
-        </a>
+      <div class="header-actions">
+        <a class="nav-link-quiet" href="https://github.com/treeturtlefall-arch/rec-frame-app" target="_blank" rel="noreferrer">GitHub</a>
+        <a class="btn-primary btn-header" href="https://github.com/treeturtlefall-arch/rec-frame-app/releases" target="_blank" rel="noreferrer">Download</a>
       </div>
     </div>
   </header>
 
-  <!-- SITE-WIDE VIEWFINDER HUD OVERLAY (アプリ実機レンダラー: 枠太さ「小」+ アクセス日時タイムスタンプ) -->
-  <div class="fixed top-16 left-0 right-0 bottom-0 pointer-events-none z-40 select-none overflow-hidden">
-    <!-- Top-Left (L字枠「小」+ 電池マーク: SPEC §3.1, §3.2) -->
-    <img src="../assets/landing/hud/hud_small_top_left.png" alt="" class="absolute top-0 left-0 w-36 sm:w-56 md:w-72 h-auto opacity-80 drop-shadow-[0_0_8px_rgba(255,255,255,0.3)]" aria-hidden="true"/>
-    
-    <!-- Top-Right (L字枠「小」+ 赤丸REC: SPEC §3.1, §3.3) -->
-    <img src="../assets/landing/hud/hud_small_top_right.png" alt="" class="absolute top-0 right-0 w-36 sm:w-56 md:w-72 h-auto opacity-80 drop-shadow-[0_0_8px_rgba(255,255,255,0.3)]" aria-hidden="true"/>
-    
-    <!-- Bottom-Left (L字枠「小」: SPEC §3.1) -->
-    <img src="../assets/landing/hud/hud_small_bottom_left.png" alt="" class="absolute bottom-0 left-0 w-36 sm:w-56 md:w-72 h-auto opacity-80 drop-shadow-[0_0_8px_rgba(255,255,255,0.3)]" aria-hidden="true"/>
-    
-    <!-- Bottom-Right (L字枠「小」+ アクセス時点の動的タイムスタンプ: SPEC §3.1, §3.5) -->
-    <div class="absolute bottom-0 right-0 w-36 sm:w-56 md:w-72 h-auto">
-      <img src="../assets/landing/hud/hud_small_bottom_right_frame.png" alt="" class="w-full h-auto opacity-80 drop-shadow-[0_0_8px_rgba(255,255,255,0.3)]" aria-hidden="true"/>
-      <!-- アクセス日時に連動（アプリ標準フォント Arial Narrow Bold & 書式） -->
-      <div id="hud-access-time" class="absolute bottom-[21%] right-[16%] font-['Arial_Narrow',sans-serif] font-bold text-[11px] sm:text-sm md:text-base text-white opacity-90 tracking-wider whitespace-nowrap drop-shadow-[0_0_6px_rgba(255,255,255,0.4)]">
-        2026/10/17 AM 10:35
-      </div>
-    </div>
-  </div>
-
-  <main class="w-full pt-16 bg-surface min-h-screen">
-    <div class="flex flex-col w-full">
-
-      <!-- HERO SECTION -->
-      <section class="relative w-full overflow-hidden px-4 sm:px-8 pt-20 pb-24 flex flex-col items-center justify-center">
-        <!-- Ambient lighting glow -->
-        <div class="absolute -top-32 left-1/2 -translate-x-1/2 w-[680px] h-[360px] bg-primary/10 rounded-full blur-[120px] pointer-events-none"></div>
-        <div class="absolute top-1/2 left-1/4 w-[380px] h-[380px] bg-secondary/5 rounded-full blur-[100px] pointer-events-none"></div>
-
-        <div class="relative z-10 max-w-4xl w-full flex flex-col items-center text-center">
-          <!-- Badge -->
-          <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-surface-container-high/90 border border-outline-variant/60 shadow-sm mb-6 backdrop-blur-md">
-            <span class="inline-block w-2 h-2 rounded-full bg-primary animate-ping"></span>
-            <span class="font-label-mono-sm text-xs tracking-wider text-primary uppercase">VIBE CODING PORTFOLIO / WINDOWS APP</span>
-          </div>
-
-          <!-- Main Headline (更新: あなたの生成画像に、もっと"実在感"を。) -->
-          <h1 class="font-display-hero text-3xl sm:text-5xl md:text-6xl text-on-surface font-bold tracking-tight max-w-3xl leading-tight">
-            あなたの生成画像に、<br class="hidden sm:inline"/>もっと<span class="text-primary tracking-normal">“実在感”</span>を。
-          </h1>
-
-          <p class="font-label-mono-lg text-xs sm:text-sm text-on-surface-variant mt-3 uppercase tracking-widest opacity-85">
-            Give your AI-generated characters and photos a sense of real presence.
+  <main>
+    <!-- HERO + INTERACTIVE VIEWFINDER WORKBENCH -->
+    <section class="hero">
+      <div class="container">
+        <div class="hero-head">
+          <h1 class="hero-title">あなたの生成画像に、もっと実在感を。</h1>
+          <p class="hero-copy">
+            ファインダー枠と撮影日時を重ねるだけで、画像がカメラ越しの記憶に変わる。元画像を傷つけないWindows専用デスクトップアプリ。
           </p>
-
-          <!-- Subheadline -->
-          <p class="font-body-lg text-base sm:text-lg text-on-surface-variant max-w-2xl mt-6 leading-relaxed">
-            ファインダー枠と日時を重ねた瞬間、ただの画像が「誰かがカメラで撮ったあの一瞬」に化けた。<br/>
-            画像生成や写真にカメラ越しの空気感を宿す、Windows専用の軽量デスクトップアプリ。
-          </p>
-
-          <!-- Feature Pills in Hero -->
-          <div class="flex flex-wrap items-center justify-center gap-3 mt-8 font-label-mono-sm text-xs text-outline font-mono">
-            <span class="px-3 py-1 rounded-full bg-surface-container border border-outline-variant/50 flex items-center gap-1.5 text-on-surface-variant">
-              <span class="material-symbols-outlined text-primary text-[15px]">straighten</span>
-              <span>相対ベクター計算 (比率崩れなし)</span>
-            </span>
-            <span class="px-3 py-1 rounded-full bg-surface-container border border-outline-variant/50 flex items-center gap-1.5 text-on-surface-variant">
-              <span class="material-symbols-outlined text-secondary text-[15px]">layers</span>
-              <span>非破壊オーバーレイ (元画像無劣化)</span>
-            </span>
-            <span class="px-3 py-1 rounded-full bg-surface-container border border-outline-variant/50 flex items-center gap-1.5 text-on-surface-variant">
-              <span class="material-symbols-outlined text-primary-fixed-dim text-[15px]">terminal</span>
-              <span>Python不要 (単体.exe)</span>
-            </span>
-          </div>
-
-          <!-- CTA Buttons -->
-          <div class="flex flex-wrap items-center justify-center gap-4 mt-8">
-            <a class="group relative inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-primary-container text-on-primary font-headline-md text-sm font-semibold tracking-wide hover:bg-primary transition-all shadow-[0_0_24px_rgba(127,208,200,0.35)] hover:shadow-[0_0_32px_rgba(127,208,200,0.55)]" href="https://github.com/treeturtlefall-arch/rec-frame-app/releases" target="_blank" rel="noreferrer">
-              <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+          <div class="hero-cta">
+            <a class="btn-primary" href="https://github.com/treeturtlefall-arch/rec-frame-app/releases" target="_blank" rel="noreferrer">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.949-1.801"></path>
               </svg>
-              <span>Windows版をダウンロード (exe)</span>
-              <span class="material-symbols-outlined text-[18px] group-hover:translate-y-0.5 transition-transform">download</span>
-            </a>
-            <a class="inline-flex items-center gap-1.5 px-5 py-3.5 rounded-xl bg-surface-container-high/60 hover:bg-surface-container-highest border border-outline-variant/60 font-label-mono-lg text-sm text-on-surface transition-all" href="#story">
-              <span>開発ストーリーを読む</span>
-              <span class="material-symbols-outlined text-primary text-[16px]">arrow_downward</span>
+              <span>Windows版をダウンロード (.exe)</span>
             </a>
           </div>
         </div>
-      </section>
 
-      <!-- SECTION 01 / ORIGIN STORY (The Spark) -->
-      <section class="relative w-full px-4 sm:px-8 py-20 bg-surface-container-lowest border-y border-outline-variant/30" id="story">
-        <div class="max-w-5xl mx-auto flex flex-col gap-10">
-          
-          <!-- Section Header -->
-          <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div>
-              <div class="flex items-center gap-2 font-label-mono-sm text-xs text-primary uppercase tracking-widest mb-1">
-                <span class="w-2 h-0.5 bg-primary"></span>
-                <span>01 / ORIGIN STORY</span>
+        <div class="workbench" aria-label="Before and after viewfinder comparison">
+          <div class="workbench-bar">
+            <div class="workbench-controls">
+              <div class="control-group">
+                <span class="control-label">被写体</span>
+                <div class="segmented" role="tablist" aria-label="被写体の選択" id="subject-tabs">
+                  <button type="button" role="tab" aria-selected="true" data-subject="girl">少女イラスト</button>
+                  <button type="button" role="tab" aria-selected="false" data-subject="dog">犬のスナップ</button>
+                  <button type="button" role="tab" aria-selected="false" data-subject="art">正方形アート</button>
+                </div>
               </div>
-              <h2 class="font-headline-lg text-2xl sm:text-3xl font-bold text-on-surface">
-                「こちらに微笑みかける女の子」と目が合った日
-              </h2>
+              <div class="control-group">
+                <span class="control-label">質感</span>
+                <div class="segmented" role="tablist" aria-label="エフェクトの選択" id="finish-tabs">
+                  <button type="button" role="tab" aria-selected="true" data-finish="2000s">2000s</button>
+                  <button type="button" role="tab" aria-selected="false" data-finish="oled">OLED</button>
+                  <button type="button" role="tab" aria-selected="false" data-finish="off">OFF</button>
+                </div>
+              </div>
             </div>
-            <p class="font-label-mono-sm text-xs text-on-surface-variant font-mono">
-              THE ARTISAN'S PERSPECTIVE // INSIGHT
+            <div class="workbench-time tabular" id="hud-access-time">2026/12/04 PM 03:45</div>
+          </div>
+
+          <div class="compare-stage" id="compare-stage" style="--split: 50%;">
+            <div class="compare-layer">
+              <img id="compare-after-img" src="../assets/landing/story_girl_2000s.jpg" alt="ファインダーオーバーレイ合成後の画像" />
+            </div>
+            <div class="compare-layer compare-before">
+              <img id="compare-before-img" src="../assets/landing/story_girl_before.jpg" alt="加工前の元画像" />
+            </div>
+            <div class="compare-divider" aria-hidden="true"></div>
+            <div class="compare-handle" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="8 7 3 12 8 17"></polyline>
+                <polyline points="16 7 21 12 16 17"></polyline>
+              </svg>
+            </div>
+            <input
+              class="compare-range"
+              id="compare-range"
+              type="range"
+              min="5"
+              max="95"
+              value="50"
+              aria-label="加工前と加工後の比較位置"
+            />
+          </div>
+
+          <div class="compare-footer">
+            <span>左: <strong>Before (元画像)</strong> / 右: <strong id="compare-after-label">After (2000s デジカメ)</strong></span>
+            <span>左右にドラッグして比較</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ORIGIN STORY -->
+    <section class="section section-tinted" id="story">
+      <div class="container story-grid">
+        <div class="story-prose">
+          <h2 class="section-heading">こちらに微笑みかける女の子と目が合った日</h2>
+          <p>
+            AI画像生成をしていた時、こちらに視線を向けて柔らかく微笑みかける女の子の画像が生まれました。
+          </p>
+          <blockquote class="story-quote">
+            すごく可愛い。でも、もっと「そこにいるリアリティ」を出せないだろうか。
+          </blockquote>
+          <p>
+            ふと思いついたのが、ビデオカメラのファインダーでした。四隅のL字枠、赤丸のREC表示、電池マーク、そして右下に刻まれた撮影日時。
+          </p>
+          <p class="emphasis">
+            それらを重ねた瞬間、絵の中に「レンズを構えている撮影者の視線」が生まれました。ただの生成画像が、旅先でふと目が合って思わずシャッターを切った記録写真のように息づき始めたのです。
+          </p>
+        </div>
+
+        <div class="story-visuals">
+          <figure class="figure-frame">
+            <img src="../assets/landing/story_girl_before.jpg" alt="加工前のAI生成イラスト" loading="lazy" />
+            <figcaption>
+              <strong>Before (未加工の生成画像)</strong>
+              美しいイラストだが、被写体と鑑賞者のあいだに画面越しの距離がある。
+            </figcaption>
+          </figure>
+          <figure class="figure-frame">
+            <img src="../assets/landing/story_girl_2000s.jpg" alt="2000sデジカメ風オーバーレイ合成後のイラスト" loading="lazy" />
+            <figcaption>
+              <strong>After (2000s オーバーレイ合成)</strong>
+              枠と日時が乗ることで「誰かがカメラを向けた一瞬の空気感」が立ち上がる。
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- CRAFTSMANSHIP -->
+    <section class="section" id="craft">
+      <div class="container">
+        <h2 class="section-heading">元画像を傷つけず、どの比率でも崩れない。</h2>
+        <p class="section-intro">
+          愛着のある生成画像や大切な写真への敬意から、画質を落とさず比率も破綻させない設計を貫いています。
+        </p>
+
+        <div class="layer-equation" aria-label="非破壊レイヤー合成の仕組み">
+          <figure class="figure-frame">
+            <img src="../assets/landing/craft_layer1_base.jpg" alt="オリジナル原本画像" loading="lazy" />
+            <figcaption>
+              <strong>原本画像</strong>
+              元のピクセルは一切劣化させない。
+            </figcaption>
+          </figure>
+
+          <div class="layer-op" aria-hidden="true">+</div>
+
+          <figure class="figure-frame">
+            <div class="layer-checker">
+              <img src="../assets/landing/craft_layer2_overlay.png" alt="フレームだけの透過オーバーレイ層" loading="lazy" />
+            </div>
+            <figcaption>
+              <strong>独立ベクターUI層</strong>
+              画像サイズに合わせて同寸で透過生成。
+            </figcaption>
+          </figure>
+
+          <div class="layer-op" aria-hidden="true">=</div>
+
+          <figure class="figure-frame">
+            <img src="../assets/landing/craft_layer3_result.jpg" alt="非破壊で合成された完成画像" loading="lazy" />
+            <figcaption>
+              <strong>完成画像</strong>
+              エフェクトはUI層だけに乗せて合成。
+            </figcaption>
+          </figure>
+        </div>
+
+        <div class="principles">
+          <div class="principle">
+            <h3>元画像は1ピクセルも傷つけない非破壊設計</h3>
+            <p>
+              レトロ感を出すために写真全体を汚す破壊フィルターはかけません。2000sデジカメの色収差やOLEDの微発光がかかるのは、重ねたUIオーバーレイ層だけです。こだわって生成したイラストや写真は最高画質のまま残ります。
             </p>
           </div>
-
-          <!-- Narrative Text Box -->
-          <div class="relative p-6 sm:p-10 rounded-2xl bg-surface-container border border-outline-variant/50 shadow-xl overflow-hidden">
-            <div class="absolute -top-6 -right-4 font-headline-lg text-9xl text-outline-variant/10 select-none font-serif">“</div>
-            <div class="relative z-10 max-w-3xl space-y-4 font-body-lg text-base sm:text-lg text-on-surface leading-loose">
-              <p>
-                AI画像生成をしていた時。こちらに視線を向け、柔らかく微笑みかける女の子の画像が生まれました。
-              </p>
-              <blockquote class="pl-4 border-l-2 border-primary text-primary font-headline-md italic py-1">
-                『すごく可愛い。でも、もっと“そこにいるリアリティ”を出せないだろうか？』
-              </blockquote>
-              <p class="text-on-surface-variant">
-                ふと思いついたのが、ビデオカメラのファインダーでした。<br/>
-                四隅のL字枠、赤丸のREC表示、緑の電池マーク、そして右下に刻まれた撮影日時。
-              </p>
-              <p class="text-on-surface font-medium pt-2">
-                それらを重ねた瞬間、絵の中に<span class="text-primary font-semibold">『レンズを構えている撮影者の視線』</span>が生まれました。<br/>
-                ただの生成画像が、まるで<span class="text-primary font-semibold">『旅先でふと目が合って、思わずシャッターを切った記録写真』</span>のように息づき始めたのです。
-              </p>
-            </div>
+          <div class="principle">
+            <h3>どんな解像度でも比率が揃う相対ベクター計算</h3>
+            <p>
+              透過PNG素材を引き伸ばす手法は使いません。入力画像の縦横サイズから相対値で座標と線幅を計算し、毎回ベクター描画します。正方形イラストでも縦長のスマホ写真でも、四隅のマージンと太さが均一に整います。
+            </p>
           </div>
-
-          <!-- Before / After Side-by-Side Comparison -->
-          <div class="flex flex-col gap-4">
-            <div class="flex items-center justify-between">
-              <h3 class="font-headline-md text-lg text-on-surface flex items-center gap-2">
-                <span>Visual Evidence</span>
-                <span class="font-label-mono-sm text-xs text-primary px-2 py-0.5 rounded bg-surface-container-high font-mono">BEFORE → AFTER</span>
-              </h3>
-              <span class="font-label-mono-sm text-xs text-secondary flex items-center gap-1 font-mono">
-                <span class="material-symbols-outlined text-[15px]">visibility</span>
-                <span>レンズ越しの記憶が立ち上がる</span>
-              </span>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-              <!-- BEFORE CARD -->
-              <div class="flex flex-col rounded-xl bg-surface-container border border-outline-variant/40 overflow-hidden shadow-md">
-                <div class="px-4 py-2.5 bg-surface-container-high border-b border-outline-variant/40 flex items-center justify-between font-label-mono-sm text-xs">
-                  <span class="text-on-surface-variant font-semibold font-mono">BEFORE</span>
-                  <span class="text-outline font-mono">Raw AI Generation (未加工)</span>
-                </div>
-                <div class="relative w-full bg-surface-container-lowest">
-                  <img alt="加工前のAI生成イラスト" class="w-full h-auto block" src="../assets/landing/story_girl_before.jpg"/>
-                </div>
-                <div class="p-4 font-body-md text-sm text-on-surface-variant border-t border-outline-variant/30">
-                  美しいが「記号的なイラスト」。被写体と鑑賞者の間に距離があり、画面の向こう側の世界として見えてしまう。
-                </div>
-              </div>
-
-              <!-- AFTER CARD -->
-              <div class="flex flex-col rounded-xl bg-surface-container border border-primary/50 overflow-hidden shadow-[0_0_20px_rgba(127,208,200,0.15)] relative">
-                <div class="px-4 py-2.5 bg-surface-container-high border-b border-primary/30 flex items-center justify-between font-label-mono-sm text-xs">
-                  <span class="text-primary font-bold flex items-center gap-1.5 font-mono">
-                    <span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
-                    AFTER (2000s デジカメ風オーバーレイ)
-                  </span>
-                  <span class="text-secondary font-mono">Timestamp: 2026/07/02</span>
-                </div>
-                <div class="relative w-full bg-surface-container-lowest">
-                  <img alt="2000sデジカメ風オーバーレイ合成後のイラスト" class="w-full h-auto block" src="../assets/landing/story_girl_2000s.jpg"/>
-                </div>
-                <div class="p-4 font-body-md text-sm text-on-surface border-t border-primary/20">
-                  四隅のファインダー枠と日時が乗ることで、「この瞬間、誰かがカメラを向けた空気感」が宿り、実在感が跳ね上がる。
-                </div>
-              </div>
-            </div>
-          </div>
-
         </div>
-      </section>
+      </div>
+    </section>
 
-      <!-- SECTION 02 / CRAFTSMANSHIP (Engineering & Philosophy) -->
-      <section class="relative w-full px-4 sm:px-8 py-20 bg-surface" id="craft">
-        <div class="max-w-5xl mx-auto flex flex-col gap-10">
-          
-          <!-- Section Label & Heading -->
+    <!-- EFFECTS & DESKTOP UI -->
+    <section class="section section-tinted" id="effects">
+      <div class="container">
+        <div class="section-bar">
           <div>
-            <div class="flex items-center gap-2 font-label-mono-sm text-xs text-primary uppercase tracking-widest mb-1">
-              <span class="w-2 h-0.5 bg-primary"></span>
-              <span>02 / CRAFTSMANSHIP</span>
-            </div>
-            <h2 class="font-headline-lg text-2xl sm:text-3xl font-bold text-on-surface">
-              こだわった2つの哲学
-            </h2>
-            <p class="font-body-lg text-sm sm:text-base text-on-surface-variant mt-2 max-w-2xl">
-              単なる画像加工ツールではなく、愛着ある画像への敬意を込めた設計思想。
+            <h2 class="section-heading">3つの質感で、世界観を変える。</h2>
+            <p class="section-intro">
+              オーバーレイ層だけに適用される3種類の質感と、同梱OSSフォント6種・OS標準10種・カスタムフォントを組み合わせて調整できます。
             </p>
           </div>
-
-          <!-- Two Column Feature Cards -->
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <!-- Card 1: Non-Destructive -->
-            <div class="flex flex-col justify-between p-6 sm:p-8 rounded-2xl bg-surface-container border border-outline-variant/50 hover:border-primary/50 transition-all group">
-              <div class="space-y-4">
-                <div class="w-12 h-12 rounded-xl bg-surface-container-high flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
-                  <span class="material-symbols-outlined text-2xl">shield_with_heart</span>
-                </div>
-                <h3 class="font-headline-md text-xl font-bold text-on-surface">
-                  元画像は、絶対に傷つけない。<br/>
-                  <span class="text-primary text-sm font-normal">（非破壊設計）</span>
-                </h3>
-                <p class="font-body-md text-sm text-on-surface-variant leading-relaxed">
-                  レトロ感を出すために画像全体を汚す破壊フィルターはかけません。エフェクト（2000sデジカメの色収差やOLEDの微発光）がかかるのは、<strong class="text-on-surface">重ねたUIオーバーレイ層だけ</strong>。こだわって生成したイラストや大切な写真は、最高画質のまま残します。
-                </p>
-              </div>
-              <div class="mt-6 pt-4 border-t border-outline-variant/40">
-                <div class="p-2.5 rounded-lg bg-surface-container-lowest font-label-mono-sm text-xs text-primary flex items-center justify-between font-mono">
-                  <span>Original Pixels 100% Intact</span>
-                  <span class="material-symbols-outlined text-[16px] text-secondary">verified</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Card 2: Vector Math -->
-            <div class="flex flex-col justify-between p-6 sm:p-8 rounded-2xl bg-surface-container border border-outline-variant/50 hover:border-primary/50 transition-all group">
-              <div class="space-y-4">
-                <div class="w-12 h-12 rounded-xl bg-surface-container-high flex items-center justify-center text-secondary group-hover:scale-110 transition-transform">
-                  <span class="material-symbols-outlined text-2xl">straighten</span>
-                </div>
-                <h3 class="font-headline-md text-xl font-bold text-on-surface">
-                  どんな解像度でも崩れない。<br/>
-                  <span class="text-secondary text-sm font-normal">（純粋ベクター相対計算）</span>
-                </h3>
-                <p class="font-body-md text-sm text-on-surface-variant leading-relaxed">
-                  透過PNG素材を引き伸ばす安直な手法は使いません。画像の縦横サイズからピクセル単位で相対計算してベクター描画。正方形イラストでもスマホの縦長写真でも、四隅のマージンと線幅は常に美しく揃います。
-                </p>
-              </div>
-              <div class="mt-6 pt-4 border-t border-outline-variant/40">
-                <div class="p-2.5 rounded-lg bg-surface-container-lowest font-label-mono-sm text-xs text-secondary flex items-center justify-between font-mono">
-                  <span>Dynamic Aspect Ratio Pixel-Perfect</span>
-                  <span class="material-symbols-outlined text-[16px] text-secondary">crop_free</span>
-                </div>
-              </div>
-            </div>
+          <div class="segmented" role="tablist" aria-label="質感エフェクトの切り替え" id="effect-tabs">
+            <button type="button" role="tab" aria-selected="true" data-effect="off">OFF (クリーン)</button>
+            <button type="button" role="tab" aria-selected="false" data-effect="oled">OLED (微発光)</button>
+            <button type="button" role="tab" aria-selected="false" data-effect="2000s">2000s (デジカメ)</button>
           </div>
-
-          <!-- レイヤー分解の視覚的実証 (原本 + フレームのみ = 完成画像) -->
-          <div class="p-6 rounded-2xl bg-surface-container-low border border-outline-variant/40 flex flex-col gap-4">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2 font-label-mono-sm text-xs text-primary font-mono">
-                <span class="material-symbols-outlined text-[16px]">layers</span>
-                <span>NON-DESTRUCTIVE ARCHITECTURE // レイヤー合成の分解実証</span>
-              </div>
-              <span class="font-label-mono-sm text-xs text-secondary font-mono">LOSSLESS BLEND</span>
-            </div>
-
-            <!-- 3段階の式: A + B = C -->
-            <div class="flex flex-col md:flex-row items-center justify-between gap-4 pt-2">
-              
-              <!-- 1. 原本画像 -->
-              <div class="flex-1 w-full flex flex-col rounded-xl bg-surface-container border border-outline-variant/50 overflow-hidden shadow">
-                <div class="px-3 py-1.5 bg-surface-container-high border-b border-outline-variant/40 font-mono text-[11px] text-on-surface-variant flex justify-between items-center">
-                  <span class="font-bold">01. 原本画像 (Base)</span>
-                  <span class="text-outline">RAW</span>
-                </div>
-                <div class="bg-surface-container-lowest">
-                  <img alt="犬のオリジナル原本画像" class="w-full h-auto block" src="../assets/landing/craft_layer1_base.jpg" loading="lazy"/>
-                </div>
-                <div class="p-2 text-[11px] text-on-surface-variant font-mono text-center bg-surface-container-lowest border-t border-outline-variant/20">
-                  元のピクセルは一切無劣化
-                </div>
-              </div>
-
-              <!-- プラス記号 -->
-              <div class="flex items-center justify-center text-primary font-bold text-3xl font-mono px-1">
-                ＋
-              </div>
-
-              <!-- 2. フレームのみの透過オーバーレイ層 -->
-              <div class="flex-1 w-full flex flex-col rounded-xl bg-surface-container border border-primary/40 overflow-hidden shadow">
-                <div class="px-3 py-1.5 bg-surface-container-high border-b border-primary/30 font-mono text-[11px] text-primary flex justify-between items-center">
-                  <span class="font-bold">02. フレームのみ (Overlay)</span>
-                  <span class="text-secondary">VECTOR</span>
-                </div>
-                <!-- 透過レイヤー感を出すための市松背景パターン -->
-                <div class="bg-[radial-gradient(#303a41_1px,transparent_1px)] [background-size:10px_10px] bg-[#0c0e10]">
-                  <img alt="フレームだけの透過オーバーレイ層" class="w-full h-auto block" src="../assets/landing/craft_layer2_overlay.png" loading="lazy"/>
-                </div>
-                <div class="p-2 text-[11px] text-primary font-mono text-center bg-surface-container-lowest border-t border-outline-variant/20">
-                  同寸で独立生成された透過UI層
-                </div>
-              </div>
-
-              <!-- イコール記号 -->
-              <div class="flex items-center justify-center text-secondary font-bold text-3xl font-mono px-1">
-                ＝
-              </div>
-
-              <!-- 3. 合成結果 -->
-              <div class="flex-1 w-full flex flex-col rounded-xl bg-surface-container border border-primary/60 overflow-hidden shadow-[0_0_16px_rgba(127,208,200,0.2)]">
-                <div class="px-3 py-1.5 bg-surface-container-high border-b border-primary/40 font-mono text-[11px] text-primary font-bold flex justify-between items-center">
-                  <span class="font-bold">03. 合成完成 (Result)</span>
-                  <span class="text-secondary">ALPHA BLEND</span>
-                </div>
-                <div class="bg-surface-container-lowest">
-                  <img alt="エフェクトを追加した合成完成画像" class="w-full h-auto block" src="../assets/landing/craft_layer3_result.jpg" loading="lazy"/>
-                </div>
-                <div class="p-2 text-[11px] text-on-surface font-mono text-center bg-surface-container-lowest border-t border-outline-variant/20">
-                  原本を傷つけずに重ね合わせ
-                </div>
-              </div>
-
-            </div>
-          </div>
-
         </div>
-      </section>
 
-      <!-- SECTION 03 / EFFECTS & FINISHES (Visual Showcase - 白枠/黒枠 × フォント変えのこだわり作例) -->
-      <section class="relative w-full px-4 sm:px-8 py-20 bg-surface-container-lowest border-t border-outline-variant/30" id="effects">
-        <div class="max-w-5xl mx-auto flex flex-col gap-10">
-          
-          <!-- Section Header -->
-          <div class="flex flex-col md:flex-row md:items-end justify-between gap-2">
-            <div>
-              <div class="flex items-center gap-2 font-label-mono-sm text-xs text-primary uppercase tracking-widest mb-1">
-                <span class="w-2 h-0.5 bg-primary"></span>
-                <span>03 / EFFECTS</span>
-              </div>
-              <h2 class="font-headline-lg text-2xl sm:text-3xl font-bold text-on-surface">
-                3つの質感で、世界観を変える。
-              </h2>
+        <div class="effects-stage">
+          <figure class="effects-photo">
+            <img id="effect-main-img" src="../assets/landing/dog_effects_off.jpg" alt="エフェクトOFF（白枠・工業的フォント）の作例" loading="lazy" />
+          </figure>
+
+          <div class="effects-detail">
+            <div class="effects-meta">
+              <h3 id="effect-title">OFF (クリーン)</h3>
+              <p class="meta-spec" id="effect-spec">白枠 / Bahnschrift (工業的フォント) / フィルターなし</p>
+              <p id="effect-desc">
+                一切のにじみを排除した硬質な仕上がり。くっきりとした白枠と工業的フォントの組み合わせで、測定機器やモニターHUDのようなシャープな印象を与えます。
+              </p>
             </div>
-            <span class="font-label-mono-sm text-xs text-on-surface-variant font-mono">
-              3 PRESETS × 3 FONTS // 3X REAL DETAIL
-            </span>
+
+            <figure class="loupe-frame">
+              <img id="effect-loupe-img" src="../assets/landing/rec_effects_off.png" alt="REC周辺の3倍拡大ディテール" loading="lazy" />
+              <figcaption id="effect-loupe-caption">REC周辺の3倍拡大ディテール (エフェクトOFF)</figcaption>
+            </figure>
           </div>
-
-          <!-- 3 Feature Cards (白枠・黒枠・フォント変えを反映) -->
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-            
-            <!-- EFFECT CARD A: OFF (クリーン) - 白枠 / Bahnschrift(工業的) -->
-            <div class="flex flex-col rounded-xl bg-surface-container border border-outline-variant/40 overflow-hidden hover:border-outline transition-all">
-              <div class="p-3.5 bg-surface-container-high border-b border-outline-variant/40 flex items-center justify-between">
-                <div>
-                  <span class="font-headline-md font-semibold text-on-surface text-base">OFF (クリーン)</span>
-                  <span class="block font-mono text-[11px] text-on-surface-variant">白枠 × Bahnschrift (工業的)</span>
-                </div>
-                <span class="font-label-mono-sm text-xs px-2 py-0.5 rounded bg-surface-container-lowest text-on-surface-variant font-mono">PRESET 01</span>
-              </div>
-              <div class="relative bg-surface-container-lowest flex flex-col items-center justify-center overflow-hidden border-b border-outline-variant/30">
-                <img alt="エフェクトOFF（白枠・工業的フォント）の犬の作例" class="w-full h-44 object-cover object-top" src="../assets/landing/dog_effects_off.jpg" loading="lazy"/>
-                <div class="w-full bg-surface-container-lowest/90 px-3 py-1 flex items-center justify-between border-t border-outline-variant/20 font-mono text-[11px] text-outline">
-                  <span>REC周辺 3倍拡大 (白枠)</span>
-                  <span class="text-on-surface-variant">SHARP</span>
-                </div>
-                <img alt="OFFのREC周辺拡大" class="w-full h-24 object-cover" src="../assets/landing/rec_effects_off.png" loading="lazy"/>
-              </div>
-              <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
-                <p class="font-body-md text-xs text-on-surface-variant leading-relaxed">
-                  くっきりした白枠と工業的フォント。一切のにじみを排除し、測定機器や軍用HUDのような硬質で洗練された仕上げに。
-                </p>
-                <div class="font-label-mono-sm text-xs text-outline flex items-center gap-1 font-mono">
-                  <span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
-                  <span>FILTER: NONE / SOLID CRISP</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- EFFECT CARD B: OLED (微発光) - 黒枠 / Consolas(等幅) -->
-            <div class="flex flex-col rounded-xl bg-surface-container border border-primary/40 overflow-hidden hover:border-primary transition-all shadow-[0_0_20px_rgba(127,208,200,0.15)]">
-              <div class="p-3.5 bg-surface-container-high border-b border-primary/30 flex items-center justify-between">
-                <div>
-                  <span class="font-headline-md font-semibold text-primary text-base">OLED (微発光)</span>
-                  <span class="block font-mono text-[11px] text-primary-fixed-dim">黒枠 × Consolas (等幅)</span>
-                </div>
-                <span class="font-label-mono-sm text-xs px-2 py-0.5 rounded bg-primary/20 text-primary font-mono">PRESET 02</span>
-              </div>
-              <div class="relative bg-surface-container-lowest flex flex-col items-center justify-center overflow-hidden border-b border-primary/20">
-                <img alt="OLED微発光（黒枠・等幅フォント）の犬の作例" class="w-full h-44 object-cover object-top" src="../assets/landing/dog_effects_oled.jpg" loading="lazy"/>
-                <div class="w-full bg-surface-container-lowest/90 px-3 py-1 flex items-center justify-between border-t border-outline-variant/20 font-mono text-[11px] text-primary">
-                  <span>REC周辺 3倍拡大 (黒枠)</span>
-                  <span class="text-primary font-bold">BLOOM</span>
-                </div>
-                <img alt="OLEDのREC周辺拡大" class="w-full h-24 object-cover" src="../assets/landing/rec_effects_oled.png" loading="lazy"/>
-              </div>
-              <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
-                <p class="font-body-md text-xs text-on-surface leading-relaxed">
-                  黒枠の背後に柔らかく広がる発光オーラ。等幅フォントと相まって、小型端末の液晶ディスプレイを覗いているような温かみ。
-                </p>
-                <div class="font-label-mono-sm text-xs text-primary flex items-center gap-1 font-mono">
-                  <span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
-                  <span>FILTER: GAUSSIAN BLOOM</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- EFFECT CARD C: 2000s (デジカメ) - 白枠 / Arial Narrow Bold(細長) -->
-            <div class="flex flex-col rounded-xl bg-surface-container border border-outline-variant/40 overflow-hidden hover:border-tertiary-fixed-dim transition-all">
-              <div class="p-3.5 bg-surface-container-high border-b border-outline-variant/40 flex items-center justify-between">
-                <div>
-                  <span class="font-headline-md font-semibold text-tertiary-fixed-dim text-base">2000s (デジカメ)</span>
-                  <span class="block font-mono text-[11px] text-on-surface-variant">白枠 × Arial Narrow Bold (細長)</span>
-                </div>
-                <span class="font-label-mono-sm text-xs px-2 py-0.5 rounded bg-surface-container-lowest text-on-surface-variant font-mono">PRESET 03</span>
-              </div>
-              <div class="relative bg-surface-container-lowest flex flex-col items-center justify-center overflow-hidden border-b border-outline-variant/30">
-                <img alt="2000sデジカメ風（白枠・細長フォント）の犬の作例" class="w-full h-44 object-cover object-top" src="../assets/landing/dog_effects_2000s.jpg" loading="lazy"/>
-                <div class="w-full bg-surface-container-lowest/90 px-3 py-1 flex items-center justify-between border-t border-outline-variant/20 font-mono text-[11px] text-tertiary-fixed-dim">
-                  <span>REC周辺 3倍拡大 (白枠)</span>
-                  <span class="text-tertiary-fixed-dim font-bold">RGB SHIFT</span>
-                </div>
-                <img alt="2000sのREC周辺拡大" class="w-full h-24 object-cover" src="../assets/landing/rec_effects_2000s.png" loading="lazy"/>
-              </div>
-              <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
-                <p class="font-body-md text-xs text-on-surface-variant leading-relaxed">
-                  わずかな色ずれ（RGBシフト）と低解像化の粗さ。往年のデジカメを彷彿とさせる細長フォントで、平成レトロの質感を再現。
-                </p>
-                <div class="font-label-mono-sm text-xs text-tertiary-fixed-dim flex items-center gap-1 font-mono">
-                  <span class="w-1.5 h-1.5 rounded-full bg-tertiary-fixed-dim"></span>
-                  <span>FILTER: CHROMATIC SHIFT</span>
-                </div>
-              </div>
-            </div>
-
-          </div>
-
-          <!-- App UI Showcase Preview -->
-          <div class="mt-4 p-6 rounded-2xl bg-surface-container border border-outline-variant/40">
-            <div class="flex flex-col md:flex-row items-center justify-between gap-6">
-              <div class="space-y-3 max-w-md">
-                <div class="flex items-center gap-2 font-label-mono-sm text-xs text-secondary font-mono">
-                  <span class="material-symbols-outlined text-[16px]">desktop_windows</span>
-                  <span>DESKTOP GUI INTERFACE</span>
-                </div>
-                <h3 class="font-headline-md text-xl font-bold text-on-surface">直感的なデスクトップUI</h3>
-                <p class="font-body-md text-sm text-on-surface-variant leading-relaxed">
-                  左でスタイルを選び、右ですぐにプレビュー。簡易モードでシンプルに使うことも、詳細モードで十字や日時の位置・フォント（10種＋カスタム）を細かく詰めることも可能です。
-                </p>
-              </div>
-              <div class="w-full md:w-3/5 rounded-xl overflow-hidden border border-outline-variant/60 shadow-xl">
-                <img alt="アプリの操作画面" class="w-full h-auto" src="../assets/ui_simple.png" loading="lazy"/>
-              </div>
-            </div>
-          </div>
-
         </div>
-      </section>
 
-      <!-- SECTION 04 / USE CASES (Real-World Scenarios) -->
-      <section class="relative w-full px-4 sm:px-8 py-20 bg-surface border-t border-outline-variant/30" id="use-cases">
-        <div class="max-w-5xl mx-auto flex flex-col gap-10">
-          
-          <!-- Section Header -->
-          <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div>
-              <div class="flex items-center gap-2 font-label-mono-sm text-xs text-primary uppercase tracking-widest mb-1">
-                <span class="w-2 h-0.5 bg-primary"></span>
-                <span>04 / USE CASES</span>
-              </div>
-              <h2 class="font-headline-lg text-2xl sm:text-3xl font-bold text-on-surface">
-                レンズの向こう側に、物語が生まれる瞬間。
-              </h2>
-            </div>
-            <p class="font-label-mono-sm text-xs text-on-surface-variant font-mono">
-              REAL-WORLD SCENARIOS // APPLIED OPTICS
+        <div class="ui-showcase">
+          <div class="ui-showcase-copy">
+            <h3>迷わず仕上げられるデスクトップUI</h3>
+            <p id="ui-desc">
+              左パネルで色・太さ・フォント・エフェクトを選ぶと、右のプレビューが即座に更新されます。簡易モードで素早く仕上げることも、詳細モードで十字線や日時の書式・電池残量まで細かく詰めることも可能です。
             </p>
+            <div class="segmented" role="tablist" aria-label="UIモードの切り替え" id="ui-tabs">
+              <button type="button" role="tab" aria-selected="true" data-ui="simple">簡易モード</button>
+              <button type="button" role="tab" aria-selected="false" data-ui="detail">詳細モード</button>
+            </div>
           </div>
 
-          <!-- FEATURED HERO CARD: イベントのタイムライン写真 -->
-          <div class="relative rounded-2xl bg-surface-container border border-primary/40 shadow-[0_0_30px_rgba(127,208,200,0.12)] overflow-hidden p-6 sm:p-10 flex flex-col gap-8">
-            
-            <!-- Card Header Badge & Title -->
-            <div class="flex flex-col gap-3">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="px-3 py-1 rounded-full bg-primary/20 border border-primary/50 font-label-mono-sm text-xs text-primary font-bold flex items-center gap-1.5 font-mono">
-                  <span class="material-symbols-outlined text-[14px]">star</span>
-                  <span>FEATURED SCENARIO: EVENT &amp; TIMELINE</span>
-                </span>
-                <span class="px-2.5 py-0.5 rounded bg-surface-container-high border border-outline-variant/50 font-label-mono-sm text-xs text-secondary font-mono">
-                  EXIF消失対策
-                </span>
-              </div>
-
-              <h3 class="font-headline-lg text-2xl sm:text-3xl font-bold text-on-surface leading-snug">
-                「LINEで送ると消えてしまう撮影時間」を、<br class="hidden sm:inline"/>
-                目視できる記録に変える。
-              </h3>
-
-              <div class="space-y-3 font-body-lg text-sm sm:text-base text-on-surface-variant leading-relaxed max-w-4xl">
-                <p>
-                  <strong class="text-on-surface font-semibold">『EXIFは機械が読む時間、焼き付けは人が読む時間』</strong>。<br/>
-                  音楽フェス、結婚式、スポーツ観戦、旅行の記録——。みんなで撮り合った写真をメッセージアプリやSNSで共有すると、EXIF（メタデータの日時）は自動的に剥がれてしまいます。
-                </p>
-                <p>
-                  写真の右下にタイムスタンプを焼き付けておけば、誰の写真でもアルバムを開いた瞬間に時系列が完全復活。「タイムテーブルの何曲目だったか」「試合開始から何分だったか」が、その場の空気感とともに目視で蘇ります。
-                </p>
-              </div>
-            </div>
-
-            <!-- Two Comparison Photos: Midnight vs 3AM -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-              
-              <!-- Photo 1: 00:15 Midnight -->
-              <div class="flex flex-col rounded-xl bg-surface-container-low border border-outline-variant/50 overflow-hidden shadow-lg">
-                <div class="px-4 py-2.5 bg-surface-container-high border-b border-outline-variant/40 flex items-center justify-between font-label-mono-sm text-xs">
-                  <div class="flex items-center gap-2">
-                    <span class="w-2 h-2 rounded-full bg-primary"></span>
-                    <span class="text-on-surface font-bold font-mono">2026/08/15 AM 12:15</span>
-                  </div>
-                  <span class="text-primary font-mono font-medium">夜フェス開幕・乾杯</span>
-                </div>
-                <div class="relative w-full bg-surface-container-lowest">
-                  <img alt="深夜0時15分、音楽フェスで乾杯して盛り上がる3人グループ" class="w-full h-auto block" src="../assets/landing/festival_01_rec_full.jpg" loading="lazy"/>
-                </div>
-                <div class="p-4 font-body-md text-xs sm:text-sm text-on-surface-variant border-t border-outline-variant/30 flex items-center justify-between">
-                  <span>テンションMAX！深夜ステージ突入の熱気を記録。</span>
-                  <span class="font-label-mono-sm text-xs text-outline font-mono">00:15 AM</span>
-                </div>
-              </div>
-
-              <!-- Photo 2: 03:42 Exhausted -->
-              <div class="flex flex-col rounded-xl bg-surface-container-low border border-primary/40 overflow-hidden shadow-[0_0_20px_rgba(127,208,200,0.15)] relative">
-                <div class="px-4 py-2.5 bg-surface-container-high border-b border-primary/30 flex items-center justify-between font-label-mono-sm text-xs">
-                  <div class="flex items-center gap-2">
-                    <span class="w-2 h-2 rounded-full bg-[#ff4545] animate-pulse"></span>
-                    <span class="text-on-surface font-bold font-mono">2026/08/15 AM 03:42</span>
-                  </div>
-                  <span class="text-tertiary-fixed-dim font-mono font-medium">深夜3時半・泥酔＆脱力</span>
-                </div>
-                <div class="relative w-full bg-surface-container-lowest">
-                  <img alt="深夜3時42分、同じフェスで泥酔して芝生で力尽きている3人グループ" class="w-full h-auto block" src="../assets/landing/festival_02_rec_full.jpg" loading="lazy"/>
-                </div>
-                <div class="p-4 font-body-md text-xs sm:text-sm text-on-surface border-t border-primary/20 flex items-center justify-between">
-                  <span>完全に力尽きて爆睡。「3時間半で何があった？」が一目で伝わる。</span>
-                  <span class="font-label-mono-sm text-xs text-secondary font-mono">+3h 27m</span>
-                </div>
-              </div>
-
-            </div>
-
-            <!-- Recipe & Features Footer -->
-            <div class="pt-2 border-t border-outline-variant/40 flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
-                <span class="text-on-surface-variant font-semibold">おすすめ設定:</span>
-                <span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant/50 text-on-surface">枠色: 白</span>
-                <span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant/50 text-on-surface">太さ: 中</span>
-                <span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant/50 text-primary font-bold">Consolas(等幅)</span>
-                <span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant/50 text-secondary">撮影日時モード</span>
-                <span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant/50 text-on-surface">エフェクト: OFF</span>
-              </div>
-              <div class="flex flex-wrap items-center gap-3 font-label-mono-sm text-xs text-on-surface-variant">
-                <span class="flex items-center gap-1">
-                  <span class="material-symbols-outlined text-secondary text-[16px]">folder_copy</span>
-                  <span>フォルダ一括処理</span>
-                </span>
-                <span class="flex items-center gap-1">
-                  <span class="material-symbols-outlined text-primary text-[16px]">security</span>
-                  <span>元画像完全非破壊</span>
-                </span>
-              </div>
-            </div>
-
-          </div>
-
-          <!-- THREE SUB-USE CASES GRID -->
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
-            
-            <!-- Case 1: AI Generation -->
-            <div class="p-6 rounded-2xl bg-surface-container border border-outline-variant/40 flex flex-col justify-between gap-4 hover:border-outline-variant/80 transition-colors">
-              <div class="space-y-3">
-                <div class="flex items-center gap-1.5 font-label-mono-sm text-xs text-primary font-mono">
-                  <span class="material-symbols-outlined text-[16px]">smart_toy</span>
-                  <span>01 / AI GENERATION</span>
-                </div>
-                <h4 class="font-headline-md text-lg font-bold text-on-surface">
-                  イラストに「撮影者の視線」を宿す
-                </h4>
-                <p class="font-body-md text-sm text-on-surface-variant leading-relaxed">
-                  端正なAI生成イラストにファインダー枠を重ねるだけで、絵の中に「被写体とカメラマンの関係性」が誕生。旅先でふと目が合いシャッターを切ったような実在感へ。
-                </p>
-              </div>
-              <div class="pt-3 border-t border-outline-variant/30 flex flex-wrap gap-1.5 font-mono text-[11px] text-on-surface-variant">
-                <span class="px-2 py-0.5 rounded bg-surface-container-high">枠: 白</span>
-                <span class="px-2 py-0.5 rounded bg-surface-container-high">太さ: 小〜中</span>
-                <span class="px-2 py-0.5 rounded bg-surface-container-high text-primary">2000sデジカメ</span>
-              </div>
-            </div>
-
-            <!-- Case 2: Content Creator -->
-            <div class="p-6 rounded-2xl bg-surface-container border border-outline-variant/40 flex flex-col justify-between gap-4 hover:border-outline-variant/80 transition-colors">
-              <div class="space-y-3">
-                <div class="flex items-center gap-1.5 font-label-mono-sm text-xs text-[#ff6b6b] font-mono">
-                  <span class="material-symbols-outlined text-[16px]">videocam</span>
-                  <span>02 / STREAM &amp; YOUTUBE</span>
-                </div>
-                <h4 class="font-headline-md text-lg font-bold text-on-surface">
-                  赤丸RECで「監視カメラの現場感」
-                </h4>
-                <p class="font-body-md text-sm text-on-surface-variant leading-relaxed">
-                  検証・心霊・ドッキリ系サムネイルやFPS実況の決定的瞬間に。鮮烈な赤丸RECと十字線が視線を集め、映画のワンシーンや防犯記録のような緊張感を足します。
-                </p>
-              </div>
-              <div class="pt-3 border-t border-outline-variant/30 flex flex-wrap gap-1.5 font-mono text-[11px] text-on-surface-variant">
-                <span class="px-2 py-0.5 rounded bg-surface-container-high">枠: 白(大)</span>
-                <span class="px-2 py-0.5 rounded bg-surface-container-high text-primary">Impact</span>
-                <span class="px-2 py-0.5 rounded bg-surface-container-high">中央十字: ON</span>
-              </div>
-            </div>
-
-            <!-- Case 3: Retro Snapshot -->
-            <div class="p-6 rounded-2xl bg-surface-container border border-outline-variant/40 flex flex-col justify-between gap-4 hover:border-outline-variant/80 transition-colors">
-              <div class="space-y-3">
-                <div class="flex items-center gap-1.5 font-label-mono-sm text-xs text-secondary font-mono">
-                  <span class="material-symbols-outlined text-[16px]">photo_camera</span>
-                  <span>03 / RETRO SNAPSHOT</span>
-                </div>
-                <h4 class="font-headline-md text-lg font-bold text-on-surface">
-                  高画質写真を「懐かしい平成質感」に
-                </h4>
-                <p class="font-body-md text-sm text-on-surface-variant leading-relaxed">
-                  散歩、カフェ、ペットの悪さの決定的瞬間。微かなRGB色ズレと液晶のような粗さを乗せることで、2000年代デジカメや写ルンですのような愛着の湧く1枚に。
-                </p>
-              </div>
-              <div class="pt-3 border-t border-outline-variant/30 flex flex-wrap gap-1.5 font-mono text-[11px] text-on-surface-variant">
-                <span class="px-2 py-0.5 rounded bg-surface-container-high">枠: 白/黒</span>
-                <span class="px-2 py-0.5 rounded bg-surface-container-high text-primary">2000sデジカメ</span>
-                <span class="px-2 py-0.5 rounded bg-surface-container-high">撮影日時モード</span>
-              </div>
-            </div>
-
-          </div>
-
+          <figure class="ui-frame">
+            <img id="ui-preview-img" src="../assets/ui_simple.png" alt="rec-frame-appの操作画面（簡易モード）" loading="lazy" />
+          </figure>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <!-- SECTION 05 / VIBE CODING (Inspiration & Call to Action) -->
-      <section class="relative w-full px-4 sm:px-8 py-24 bg-surface-container-lowest border-t border-outline-variant/30 overflow-hidden" id="vibe-coding">
-        <div class="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/3 w-[600px] h-[600px] rounded-full border border-outline-variant/20 pointer-events-none"></div>
-        <div class="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/3 w-[450px] h-[450px] rounded-full border border-primary/10 pointer-events-none"></div>
+    <!-- USE CASES -->
+    <section class="section" id="use-cases">
+      <div class="container">
+        <h2 class="section-heading">LINEで消える撮影時間を、目視できる記録に変える。</h2>
+        <p class="section-intro">
+          EXIFは機械が読む時間、焼き付けは人が読む時間。音楽フェスや旅行で撮り合った写真をSNSやメッセージアプリで共有するとEXIF日時は消えてしまいますが、右下にタイムスタンプを焼き付けておけば、アルバムを開いた瞬間に時系列と現場の空気感が蘇ります。
+        </p>
 
-        <div class="max-w-4xl mx-auto flex flex-col items-start gap-8 relative z-10">
-          
-          <!-- Section Label -->
-          <div class="flex items-center gap-2 font-label-mono-sm text-xs text-primary uppercase tracking-widest">
-            <span class="w-2 h-0.5 bg-primary"></span>
-            <span>05 / VIBE CODING</span>
-          </div>
+        <div class="festival-pair">
+          <figure class="figure-frame">
+            <img src="../assets/landing/festival_01_rec_full.jpg" alt="深夜0時15分、音楽フェスで乾杯するグループの写真" loading="lazy" />
+            <figcaption class="festival-caption">
+              <span><strong>夜フェス開幕の乾杯</strong> 深夜ステージ突入の熱気をそのまま記録。</span>
+              <span class="tabular">2026/08/15 AM 12:15</span>
+            </figcaption>
+          </figure>
 
-          <!-- Headline -->
-          <h2 class="font-display-hero text-3xl sm:text-4xl md:text-5xl text-on-surface leading-tight font-bold">
-            「自分のほしい」は、<br/>
-            AIと一緒にここまで作れる。
-          </h2>
+          <figure class="figure-frame">
+            <img src="../assets/landing/festival_02_rec_full.jpg" alt="深夜3時42分、同じフェスで力尽きているグループの写真" loading="lazy" />
+            <figcaption class="festival-caption">
+              <span><strong>3時間半後の脱力</strong> 「この間に何があったか」が一目で伝わる。</span>
+              <span class="tabular">2026/08/15 AM 03:42</span>
+            </figcaption>
+          </figure>
+        </div>
 
-          <!-- Story Copy -->
-          <div class="space-y-4 font-body-lg text-base sm:text-lg text-on-surface-variant leading-relaxed max-w-3xl">
+        <p class="recipe-line">
+          <strong>作例の設定:</strong> 白枠 / 太さ 中 / Consolas (等幅) / 撮影日時モード (EXIF優先) / エフェクト OFF。フォルダ単位のGUI一括処理およびCLIバッチ処理（--batch）にも対応しています。
+        </p>
+
+        <div class="scenarios">
+          <div class="scenario">
+            <h3>AI生成イラストに撮影者の視線を宿す</h3>
             <p>
-              このアプリはPython標準の <code class="text-primary font-mono bg-surface-container px-2 py-0.5 rounded">tkinter</code> と <code class="text-primary font-mono bg-surface-container px-2 py-0.5 rounded">Pillow</code> だけで作られています。重いフレームワークは一切使わず、単体exeでサクッと動くミニマルな快感。
+              端正な生成イラストにファインダー枠を重ねるだけで、被写体とカメラマンの関係性が生まれ、旅先で思わずシャッターを切ったような実在感へ変わります。
             </p>
+            <p class="scenario-preset">設定目安: 白枠 / 太さ 小から中 / 2000s デジカメ</p>
+          </div>
+
+          <div class="scenario">
+            <h3>動画サムネイルに現場の緊張感を足す</h3>
             <p>
-              AIと対話しながら、ピクセル単位の挙動を詰め、テストを書き、パッケージングする。<br/>
-              『こんなのあったらいいな』という思いつきから、手触りの良いデスクトップアプリが数日で形になりました。
+              検証・ホラー・ドッキリ系サムネイルやゲーム実況の決定的瞬間に。鮮やかな赤丸RECと中央十字線が視線を集め、防犯カメラや現場映像のような臨場感を作ります。
             </p>
-            <p class="text-on-surface font-semibold pt-2 text-lg">
-              次はあなたが、あなたの『ほしい』を形にする番です。
+            <p class="scenario-preset">設定目安: 白枠 (大) / Impact / 中央十字 ON</p>
+          </div>
+
+          <div class="scenario">
+            <h3>高画質スナップを懐かしい平成質感へ</h3>
+            <p>
+              散歩やカフェ、ペットの何気ない一枚に微かなRGB色ズレと粗さをプラス。元の写真画質は保ったまま、2000年代デジカメのような愛着のある記録に整います。
             </p>
+            <p class="scenario-preset">設定目安: 白または黒枠 / 2000s デジカメ / 撮影日時モード</p>
           </div>
-
-          <!-- Tech Stack Badges -->
-          <div class="flex flex-wrap items-center gap-2 pt-2">
-            <span class="px-3 py-1 rounded-md bg-surface-container-high border border-outline-variant/60 font-label-mono-sm text-xs text-on-surface font-mono">
-              Python Standard Lib
-            </span>
-            <span class="px-3 py-1 rounded-md bg-surface-container-high border border-outline-variant/60 font-label-mono-sm text-xs text-primary font-mono">
-              Tkinter GUI
-            </span>
-            <span class="px-3 py-1 rounded-md bg-surface-container-high border border-outline-variant/60 font-label-mono-sm text-xs text-secondary font-mono">
-              Pillow (PIL)
-            </span>
-            <span class="px-3 py-1 rounded-md bg-surface-container-high border border-outline-variant/60 font-label-mono-sm text-xs text-on-surface font-mono">
-              PyInstaller Bundled
-            </span>
-            <span class="px-3 py-1 rounded-md bg-primary-container/20 border border-primary/40 font-label-mono-sm text-xs text-primary font-bold font-mono">
-              Zero Dependencies (17MB Standalone .exe)
-            </span>
-          </div>
-
-          <!-- Conversion CTA Box -->
-          <div class="w-full mt-4 p-6 sm:p-8 rounded-2xl bg-surface-container-low border border-outline-variant/60 shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
-            <div class="flex flex-col text-center md:text-left">
-              <span class="font-headline-md text-xl font-bold text-on-surface">rec-frame-app を体験する</span>
-              <span class="font-body-md text-xs sm:text-sm text-on-surface-variant mt-1">Windows 10 / 11 対応 (インストーラー不要・ダブルクリックで起動)</span>
-            </div>
-            
-            <div class="flex flex-wrap items-center justify-center gap-3 w-full md:w-auto">
-              <a class="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-primary-container text-on-primary font-headline-md text-sm font-semibold hover:bg-primary transition-all shadow-[0_0_16px_rgba(127,208,200,0.3)]" href="https://github.com/treeturtlefall-arch/rec-frame-app/releases" target="_blank" rel="noreferrer">
-                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
-                  <path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.949-1.801"></path>
-                </svg>
-                <span>Windows版をダウンロード (exe)</span>
-              </a>
-              <a class="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant/60 font-label-mono-lg text-sm text-on-surface transition-colors" href="https://github.com/treeturtlefall-arch/rec-frame-app" target="_blank" rel="noreferrer">
-                <span>GitHubリポジトリ (Star歓迎 ⭐)</span>
-              </a>
-            </div>
-          </div>
-
         </div>
-      </section>
+      </div>
+    </section>
 
-    </div>
+    <!-- VIBE CODING & DOWNLOAD -->
+    <section class="section section-tinted" id="download">
+      <div class="container closing-grid">
+        <div class="closing-prose">
+          <h2 class="section-heading">自分のほしいは、AIと一緒にここまで作れる。</h2>
+          <p>
+            このアプリはPython標準のtkinterとPillowだけで作られています。重いランタイムや外部フレームワークは使わず、約17MBの単体exeで軽快に動作します。
+          </p>
+          <p>
+            AIと対話しながらピクセル単位の描画計算を詰め、自動テストを書き、Windows向けの単体パッケージに仕上げました。日本語と英語のUI切替にも対応しています。
+          </p>
+          <p class="emphasis">
+            「こんなツールがあったらいいな」という思いつきから数日で形になった、手触りの良い実用アプリをぜひ試してみてください。
+          </p>
+
+          <ul class="spec-list">
+            <li><strong>動作環境</strong>Windows 10 / 11 (Python不要)</li>
+            <li><strong>配布形式</strong>単体 .exe (約17MB、インストール不要)</li>
+            <li><strong>一括処理</strong>GUIフォルダ一括 &amp; CLI (--batch)</li>
+            <li><strong>ライセンス</strong>MIT License (オープンソース)</li>
+          </ul>
+        </div>
+
+        <div class="closing-cta-box">
+          <h3>rec-frame-app を今すぐ試す</h3>
+          <p>ダウンロードしてダブルクリックするだけで起動します。初回のみ署名なしのためWindows SmartScreenが表示されます（詳細情報から実行）。</p>
+          <a class="btn-primary" href="https://github.com/treeturtlefall-arch/rec-frame-app/releases" target="_blank" rel="noreferrer">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.949-1.801"></path>
+            </svg>
+            <span>Windows版をダウンロード (.exe)</span>
+          </a>
+          <a class="closing-secondary" href="https://github.com/treeturtlefall-arch/rec-frame-app" target="_blank" rel="noreferrer">
+            GitHubリポジトリとソースコードを見る
+          </a>
+        </div>
+      </div>
+    </section>
   </main>
 
-  <!-- FOOTER -->
-  <footer class="w-full bg-surface-container-lowest border-t border-outline-variant/40">
-    <div class="w-full max-w-7xl mx-auto px-4 sm:px-8 py-8 flex flex-col md:flex-row items-center justify-between gap-4">
-      <div class="flex flex-col items-center md:items-start gap-1">
-        <div class="flex items-center gap-2">
-          <span class="font-headline-md text-base font-bold tracking-tight text-on-surface">rec-frame-app</span>
-          <span class="font-label-mono-sm text-xs px-1.5 py-0.5 rounded bg-surface-container-high text-primary font-mono">v0.3.0</span>
-        </div>
-        <p class="font-body-md text-xs text-on-surface-variant">
-          Crafted with love for AI image creators, Vibe-Coders, and retro optics enthusiasts.
-        </p>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <span class="footer-brand">rec-frame-app</span>
+        <span class="tabular"> v0.3.0</span>
+        <span> / MIT License</span>
       </div>
-
-      <div class="flex flex-wrap items-center justify-center gap-3 font-label-mono-sm text-xs">
-        <div class="flex items-center gap-1.5 px-3 py-1 rounded bg-surface-container-low border border-outline-variant/40 text-on-surface-variant">
-          <span class="material-symbols-outlined text-secondary text-[14px]">verified</span>
-          <span>MIT License</span>
-        </div>
-        <div class="flex items-center gap-1.5 px-3 py-1 rounded bg-surface-container-low border border-outline-variant/40 text-tertiary-fixed-dim">
-          <span class="material-symbols-outlined text-tertiary text-[14px]">terminal</span>
-          <span>Made with Vibe Coding &amp; AI</span>
-        </div>
+      <div class="footer-links">
+        <a href="https://github.com/treeturtlefall-arch/rec-frame-app" target="_blank" rel="noreferrer">GitHub</a>
+        <a href="https://github.com/treeturtlefall-arch/rec-frame-app/releases" target="_blank" rel="noreferrer">Releases</a>
       </div>
     </div>
   </footer>
 
-  <!-- アクセス日時セット用スクリプト (アプリのformat_photo_timecodeと完全一致) -->
   <script>
-    (function() {
-      const el = document.getElementById('hud-access-time');
-      if (!el) return;
-      const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, '0');
-      const d = String(now.getDate()).padStart(2, '0');
-      const hours = now.getHours();
-      const ampm = hours >= 12 ? 'PM' : 'AM';
-      const h12 = String(hours % 12 || 12).padStart(2, '0');
-      const min = String(now.getMinutes()).padStart(2, '0');
-      el.textContent = `${y}/${m}/${d} ${ampm} ${h12}:${min}`;
+    (function () {
+      // 1. Header surface separation on scroll
+      const header = document.getElementById("site-header");
+      const syncHeader = () => {
+        if (!header) return;
+        header.classList.toggle("is-scrolled", window.scrollY > 24);
+      };
+      window.addEventListener("scroll", syncHeader, { passive: true });
+      syncHeader();
+
+      // 2. Access timestamp matching app format_photo_timecode
+      const timeEl = document.getElementById("hud-access-time");
+      if (timeEl) {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, "0");
+        const d = String(now.getDate()).padStart(2, "0");
+        const h = now.getHours();
+        const ampm = h >= 12 ? "PM" : "AM";
+        const h12 = String(h % 12 || 12).padStart(2, "0");
+        const min = String(now.getMinutes()).padStart(2, "0");
+        timeEl.textContent = `${y}/${m}/${d} ${ampm} ${h12}:${min}`;
+      }
+
+      // 3. Interactive Before/After Workbench
+      const SUBJECTS = {
+        girl: {
+          before: "../assets/landing/story_girl_before.jpg",
+          finishes: {
+            "2000s": { src: "../assets/landing/story_girl_2000s.jpg", label: "After (2000s デジカメ)" },
+          },
+          defaultFinish: "2000s",
+        },
+        dog: {
+          before: "../assets/landing/dog_before.jpg",
+          finishes: {
+            "2000s": { src: "../assets/landing/dog_2000s.jpg", label: "After (2000s デジカメ)" },
+            oled: { src: "../assets/landing/dog_oled.jpg", label: "After (OLED 微発光)" },
+            off: { src: "../assets/landing/dog_off.jpg", label: "After (OFF クリーン)" },
+          },
+          defaultFinish: "oled",
+        },
+        art: {
+          before: "../assets/landing/art_before.jpg",
+          finishes: {
+            "2000s": { src: "../assets/landing/art_2000s.jpg", label: "After (2000s デジカメ)" },
+            oled: { src: "../assets/landing/art_oled.jpg", label: "After (OLED 微発光)" },
+          },
+          defaultFinish: "2000s",
+        },
+      };
+
+      let currentSubject = "girl";
+      let currentFinish = "2000s";
+
+      const stage = document.getElementById("compare-stage");
+      const range = document.getElementById("compare-range");
+      const beforeImg = document.getElementById("compare-before-img");
+      const afterImg = document.getElementById("compare-after-img");
+      const afterLabel = document.getElementById("compare-after-label");
+      const subjectBtns = document.querySelectorAll("#subject-tabs button");
+      const finishBtns = document.querySelectorAll("#finish-tabs button");
+
+      function updateWorkbench() {
+        const sub = SUBJECTS[currentSubject];
+        if (!sub.finishes[currentFinish]) {
+          currentFinish = sub.defaultFinish;
+        }
+        beforeImg.src = sub.before;
+        afterImg.src = sub.finishes[currentFinish].src;
+        afterLabel.textContent = sub.finishes[currentFinish].label;
+
+        subjectBtns.forEach((b) => {
+          b.setAttribute("aria-selected", String(b.dataset.subject === currentSubject));
+        });
+        finishBtns.forEach((b) => {
+          const key = b.dataset.finish;
+          const available = Boolean(sub.finishes[key]);
+          b.disabled = !available;
+          b.setAttribute("aria-selected", String(key === currentFinish));
+        });
+      }
+
+      subjectBtns.forEach((b) => {
+        b.addEventListener("click", () => {
+          currentSubject = b.dataset.subject;
+          updateWorkbench();
+        });
+      });
+
+      finishBtns.forEach((b) => {
+        b.addEventListener("click", () => {
+          if (b.disabled) return;
+          currentFinish = b.dataset.finish;
+          updateWorkbench();
+        });
+      });
+
+      if (range && stage) {
+        const setSplit = (val) => stage.style.setProperty("--split", `${val}%`);
+        range.addEventListener("input", () => setSplit(range.value));
+        setSplit(range.value);
+      }
+      updateWorkbench();
+
+      // 4. Interactive Effects Loupe
+      const EFFECTS = {
+        off: {
+          title: "OFF (クリーン)",
+          spec: "白枠 / Bahnschrift (工業的フォント) / フィルターなし",
+          desc: "一切のにじみを排除した硬質な仕上がり。くっきりとした白枠と工業的フォントの組み合わせで、測定機器やモニターHUDのようなシャープな印象を与えます。",
+          main: "../assets/landing/dog_effects_off.jpg",
+          loupe: "../assets/landing/rec_effects_off.png",
+          loupeCaption: "REC周辺の3倍拡大ディテール (エフェクトOFF)",
+        },
+        oled: {
+          title: "OLED (微発光)",
+          spec: "黒枠 / Consolas (等幅フォント) / ガウシアンブルーム",
+          desc: "黒枠の背後に柔らかく広がる発光オーラ。等幅フォントと相まって、小型端末の有機ELディスプレイを覗いているような温かみのある光の輪郭を描きます。",
+          main: "../assets/landing/dog_effects_oled.jpg",
+          loupe: "../assets/landing/rec_effects_oled.png",
+          loupeCaption: "REC周辺の3倍拡大ディテール (OLED 微発光)",
+        },
+        "2000s": {
+          title: "2000s (デジカメ)",
+          spec: "白枠 / Arial Narrow Bold (細長フォント) / RGB色収差シフト",
+          desc: "わずかなRGB色ズレと低解像化の粗さをUI層だけに追加。往年のデジカメを彷彿とさせる細長フォントで、平成レトロの記録感を再現します。",
+          main: "../assets/landing/dog_effects_2000s.jpg",
+          loupe: "../assets/landing/rec_effects_2000s.png",
+          loupeCaption: "REC周辺の3倍拡大ディテール (2000s デジカメ)",
+        },
+      };
+
+      const effectBtns = document.querySelectorAll("#effect-tabs button");
+      const efMain = document.getElementById("effect-main-img");
+      const efTitle = document.getElementById("effect-title");
+      const efSpec = document.getElementById("effect-spec");
+      const efDesc = document.getElementById("effect-desc");
+      const efLoupe = document.getElementById("effect-loupe-img");
+      const efCap = document.getElementById("effect-loupe-caption");
+
+      effectBtns.forEach((b) => {
+        b.addEventListener("click", () => {
+          const item = EFFECTS[b.dataset.effect];
+          if (!item) return;
+          effectBtns.forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+          efMain.src = item.main;
+          efTitle.textContent = item.title;
+          efSpec.textContent = item.spec;
+          efDesc.textContent = item.desc;
+          efLoupe.src = item.loupe;
+          efCap.textContent = item.loupeCaption;
+        });
+      });
+
+      // 5. Desktop UI Mode Switcher
+      const UI_MODES = {
+        simple: {
+          src: "../assets/ui_simple.png",
+          alt: "rec-frame-appの操作画面（簡易モード）",
+          desc: "左パネルで色・太さ・フォント・エフェクトを選ぶと、右のプレビューが即座に更新されます。簡易モードで迷わず手早く仕上げられます。",
+        },
+        detail: {
+          src: "../assets/ui_detail.png",
+          alt: "rec-frame-appの操作画面（詳細モード）",
+          desc: "詳細モードに切り替えると表示・日時タブが現れ、四隅枠・電池残量・中央十字・EXIF撮影日時やカスタム文字まで細かく詰められます。",
+        },
+      };
+
+      const uiBtns = document.querySelectorAll("#ui-tabs button");
+      const uiImg = document.getElementById("ui-preview-img");
+      const uiDesc = document.getElementById("ui-desc");
+
+      uiBtns.forEach((b) => {
+        b.addEventListener("click", () => {
+          const mode = UI_MODES[b.dataset.ui];
+          if (!mode) return;
+          uiBtns.forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+          uiImg.src = mode.src;
+          uiImg.alt = mode.alt;
+          uiDesc.textContent = mode.desc;
+        });
+      });
     })();
   </script>
-
 </body>
 </html>
